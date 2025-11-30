@@ -1,0 +1,114 @@
+﻿@inject IAuthService AuthService
+
+@using BlazorApp.Models
+@using System.ComponentModel.DataAnnotations
+@using BlazorApp.Services
+
+<div class="row justify-content-center">
+    <div class="col-md-12">
+
+        <h3>🔒 User Login</h3>
+        <hr />
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="alert alert-danger">@ErrorMessage</div>
+        }
+
+        @if (AwaitingOtp)
+        {
+            <h4>Two-Factor Required</h4>
+            <EditForm Model="LoginModel" OnValidSubmit="HandleOtpValidation">
+                <DataAnnotationsValidator />
+                <div class="mb-3">
+                    <label for="otp" class="form-label">Enter One-Time Password</label>
+                    <InputText id="otp" @bind-Value="LoginModel.OtpInput" class="form-control"
+                               placeholder="@($"Static OTP: {TempUser.StaticOtp}")" />
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Validate OTP</button>
+            </EditForm>
+        }
+        else
+        {
+            <EditForm Model="LoginModel" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label for="username" class="form-label">Username/Email</label>
+                    <InputText id="username" @bind-Value="LoginModel.UsernameOrEmail" class="form-control" /> [cite: 14]
+                </div>
+
+                <div class="mb-3">
+                    <label for="password" class="form-label">Password</label>
+                    <InputText id="password" @bind-Value="LoginModel.Password" type="password" class="form-control" /> [cite: 15]
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Login</button> [cite: 16]
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    // Parameter to communicate successful login back to the MainLayout
+    [Parameter]
+    public EventCallback<bool> OnLoginSuccess { get; set; }
+
+    // DTO for capturing form inputs
+    public class LoginInput
+    {
+        public string UsernameOrEmail { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+        public string OtpInput { get; set; } = string.Empty;
+    }
+
+    private LoginInput LoginModel = new LoginInput();
+    private string ErrorMessage = string.Empty; // Error message area [cite: 17]
+    private bool AwaitingOtp = false;
+
+    private User? TempUser; // Holds user data between step 1 and step 2
+
+    private async Task HandleLogin()
+    {
+        ErrorMessage = string.Empty;
+        TempUser = AuthService.ValidateCredentials(LoginModel.UsernameOrEmail, LoginModel.Password);
+
+        if (TempUser != null)
+        {
+            if (TempUser.IsOtpEnabled)
+            {
+                AwaitingOtp = true; // Display OTP form [cite: 18]
+                ErrorMessage = "Credentials accepted. Please enter your One-Time Password.";
+            }
+            else
+            {
+                // Login success (No OTP required)
+                await OnLoginSuccess.InvokeAsync(true); // Notify MainLayout
+            }
+        }
+        else
+        {
+            // Login failed (Invalid credentials or inactive user) [cite: 22]
+            ErrorMessage = "Invalid username/email or password, or account is inactive. (Login Failed)";
+        }
+    }
+
+    private async Task HandleOtpValidation()
+    {
+        if (TempUser == null) return;
+
+        bool otpValid = AuthService.ValidateOtp(TempUser, LoginModel.OtpInput);
+
+        if (otpValid)
+        {
+            // Login success (OTP accepted)
+            ErrorMessage = string.Empty;
+            await OnLoginSuccess.InvokeAsync(true); // Notify MainLayout
+        }
+        else
+        {
+            // OTP failed [cite: 22]
+            ErrorMessage = "Invalid OTP. Please try again. (Login Failed)";
+        }
+    }
+}

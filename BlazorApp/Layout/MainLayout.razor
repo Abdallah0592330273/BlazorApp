@@ -1,0 +1,48 @@
+﻿@inherits LayoutComponentBase
+
+<div class="page">
+    @if (isLoggedIn)
+    {
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+
+        <main>
+            <div class="top-row px-4">
+                <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            </div>
+
+            <article class="content px-4">
+                @Body </article>
+        </main>
+    }
+    else
+    {
+        <main style="display: flex; justify-content: center; align-items: center; min-height: 100vh;">
+            <div style="width: 100%; max-width: 400px; padding: 20px;">
+                <Login OnLoginSuccess="HandleLoginResult" /> 
+            </div>
+        </main>
+    }
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private bool isLoggedIn = false;
+
+    // This method is called by Login.razor when authentication is complete
+    private void HandleLoginResult(bool success)
+    {
+        if (success)
+        {
+            isLoggedIn = true;
+            // Forces the layout to re-render, switching the view to the full app layout
+            StateHasChanged();
+        }
+    }
+}
